@@ -112,12 +112,19 @@
   const track = $("#hs-track");
   const hsNow = $("#hs-now");
   const hsBar = $("#hs-bar");
-  const cardCount = $$(".card", track).length;
+  const cards = $$(".card:not([hidden])", track);
+  const cardCount = cards.length;
+  const pad2 = (n) => String(n).padStart(2, "0");
+  cards.forEach((c, i) => { const no = $(".card__no", c); if (no) no.textContent = pad2(i + 1) + "/" + pad2(cardCount); });
+  const hsTotal = $(".hs__meter span");
+  if (hsTotal) hsTotal.textContent = "/ " + pad2(cardCount);
+  const mobileMQ = matchMedia("(max-width: 860px)");
+  const hsOn = () => !reduced && !mobileMQ.matches; // на телефоне проекты идут вертикальным списком
   let hsDist = 0;
   let hsCur = 0;
 
   const layoutHS = () => {
-    if (reduced) return;
+    if (!hsOn()) { hs.style.height = ""; track.style.transform = ""; hsTarget = 0; hsCur = 0; return; }
     hsDist = Math.max(0, track.scrollWidth - window.innerWidth);
     hs.style.height = Math.round(window.innerHeight + hsDist) + "px";
   };
@@ -160,7 +167,7 @@
 
   let hsTarget = 0;
   const updateHS = () => {
-    if (reduced) return;
+    if (!hsOn()) return;
     const p = pinProgress(hs);
     hsTarget = p * hsDist;
     const idx = clamp(Math.round(p * (cardCount - 1)), 0, cardCount - 1);
@@ -224,7 +231,7 @@
     // сглаживание горизонтальной ленты
     hsCur += (hsTarget - hsCur) * 0.14;
     if (Math.abs(hsTarget - hsCur) < 0.3) hsCur = hsTarget;
-    track.style.transform = `translate3d(${(-hsCur).toFixed(2)}px,0,0)`;
+    if (hsOn()) track.style.transform = `translate3d(${(-hsCur).toFixed(2)}px,0,0)`;
 
     // скорость скролла ускоряет ленты-разделители
     vel += (Math.abs(y - lastY) - vel) * 0.2;
@@ -244,6 +251,7 @@
   };
   window.addEventListener("scroll", request, { passive: true });
 
+  mobileMQ.addEventListener("change", () => { layoutHS(); request(); });
   let lastW = window.innerWidth;
   window.addEventListener("resize", () => {
     if (window.innerWidth !== lastW) {
